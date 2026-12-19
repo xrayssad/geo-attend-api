@@ -299,7 +299,12 @@ public class AttendanceService {
 
     /** Flags a jump between two attempts that would need an impossible travel speed (typical of GPS spoofing). */
     private void validateTravel(Ctx ctx, LocalDateTime now) {
-        attemptRepository.findRecentWithPosition(ctx.user(), PageRequest.of(0, 1)).stream().findFirst().ifPresent(prev -> {
+        // A demo account is shared by visitors in different cities: compare only with the same device there.
+        boolean demo = props.getDemo().isEnabled();
+        String device = ctx.req().deviceId();
+        attemptRepository.findRecentWithPosition(ctx.user(), PageRequest.of(0, demo ? 50 : 1)).stream()
+                .filter(prev -> !demo || java.util.Objects.equals(prev.getDeviceId(), device))
+                .findFirst().ifPresent(prev -> {
             double meters = GeoUtils.distanceMeters(prev.getLatitude(), prev.getLongitude(),
                     ctx.req().latitude(), ctx.req().longitude());
             long seconds = Math.max(1, Duration.between(prev.getCreatedAt(), now).getSeconds());
