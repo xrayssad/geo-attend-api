@@ -193,6 +193,17 @@ class AttendanceFlowTest {
     }
 
     @Test
+    void coarseFixDoesNotCountAsTravel() {
+        // an IP-based fix 400 km away with ±500 km accuracy is refused for accuracy...
+        assertThat(rejection(() -> attendanceService.checkIn(employee.getId(), fixAt(400_000, 500_000, DEVICE), null, null)))
+                .isEqualTo(RejectReason.LOW_ACCURACY);
+        clock.advance(Duration.ofMinutes(1));
+        // ...and must not make a real GPS fix at the office a minute later look like impossible travel
+        assertThat(attendanceService.checkIn(employee.getId(), fixAt(0, 10, DEVICE), null, null).status())
+                .isEqualTo("PRESENT");
+    }
+
+    @Test
     void impossibleTravelRejected() {
         // first attempt from ~30 km away (rejected as outside), then "at the office" one minute later
         assertThat(rejection(() -> attendanceService.checkIn(employee.getId(), fixAt(30_000, 10, DEVICE), null, null)))

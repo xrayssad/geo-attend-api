@@ -305,8 +305,11 @@ public class AttendanceService {
         attemptRepository.findRecentWithPosition(ctx.user(), PageRequest.of(0, demo ? 50 : 1)).stream()
                 .filter(prev -> !demo || java.util.Objects.equals(prev.getDeviceId(), device))
                 .findFirst().ifPresent(prev -> {
-            double meters = GeoUtils.distanceMeters(prev.getLatitude(), prev.getLongitude(),
-                    ctx.req().latitude(), ctx.req().longitude());
+            // Only the distance both fixes guarantee counts: a coarse fix (e.g. IP-based, ±500 km)
+            // says nothing about where the person really was.
+            double uncertainty = (prev.getAccuracy() == null ? 0 : prev.getAccuracy()) + ctx.req().accuracy();
+            double meters = Math.max(0, GeoUtils.distanceMeters(prev.getLatitude(), prev.getLongitude(),
+                    ctx.req().latitude(), ctx.req().longitude()) - uncertainty);
             long seconds = Math.max(1, Duration.between(prev.getCreatedAt(), now).getSeconds());
             double kmh = (meters / 1000.0) / (seconds / 3600.0);
             // ignore small jumps that GPS noise alone can explain
