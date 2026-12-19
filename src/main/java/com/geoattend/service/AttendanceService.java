@@ -77,8 +77,9 @@ public class AttendanceService {
                     "You already checked in today at " + existing.get().getCheckInTime().format(HM) + ".", null, null);
         }
 
+        boolean simulated = acceptSimulated(ctx);
         validateFix(ctx, now);
-        validateTravel(ctx, now);
+        if (!simulated) validateTravel(ctx, now);
         validateDevice(ctx);
         OfficeMatch match = matchOffice(ctx);
         validateIp(ctx, match);
@@ -107,7 +108,7 @@ public class AttendanceService {
         a.setDeviceId(req.deviceId());
         a.setIpAddress(ip);
         a.setUserAgent(userAgent == null ? null : userAgent.substring(0, Math.min(300, userAgent.length())));
-        a.setNotes(blankToNull(req.notes()));
+        a.setNotes(blankToNull(simulated ? (SIMULATED_NOTE + " " + nullToEmpty(req.notes())).trim() : req.notes()));
 
         if (props.getAttendance().isEnforceDeviceBinding() && user.getBoundDeviceId() == null && req.deviceId() != null) {
             user.setBoundDeviceId(req.deviceId());
@@ -121,8 +122,8 @@ public class AttendanceService {
                     "You already checked in today.");
         }
 
-        logSuccess(ctx, match, status == AttendanceStatus.LATE
-                ? "Checked in " + lateMinutes + " min late" : "Checked in on time");
+        logSuccess(ctx, match, (status == AttendanceStatus.LATE
+                ? "Checked in " + lateMinutes + " min late" : "Checked in on time") + (simulated ? " (simulated GPS, demo)" : ""));
         return AttendanceResponse.from(a);
     }
 
@@ -143,8 +144,9 @@ public class AttendanceService {
                     "You already checked out today at " + a.getCheckOutTime().format(HM) + ".", null, null);
         }
 
+        boolean simulated = acceptSimulated(ctx);
         validateFix(ctx, now);
-        validateTravel(ctx, now);
+        if (!simulated) validateTravel(ctx, now);
         validateDevice(ctx);
 
         Location loc = a.getLocation();
@@ -168,11 +170,13 @@ public class AttendanceService {
         a.setCheckOutAccuracy(req.accuracy());
         a.setCheckOutDistance(distance);
         a.setWorkedMinutes((int) Duration.between(a.getCheckInTime(), now).toMinutes());
-        if (req.notes() != null && !req.notes().isBlank()) {
-            a.setNotes(a.getNotes() == null ? req.notes() : a.getNotes() + "\n" + req.notes());
+        String outNote = simulated ? (SIMULATED_OUT_NOTE + " " + nullToEmpty(req.notes())).trim() : req.notes();
+        if (outNote != null && !outNote.isBlank()) {
+            a.setNotes(a.getNotes() == null ? outNote : a.getNotes() + "\n" + outNote);
         }
 
-        logSuccess(ctx, loc == null ? null : new OfficeMatch(loc, distance == null ? 0 : distance), "Checked out");
+        logSuccess(ctx, loc == null ? null : new OfficeMatch(loc, distance == null ? 0 : distance),
+                simulated ? "Checked out (simulated GPS, demo)" : "Checked out");
         return AttendanceResponse.from(a);
     }
 
@@ -295,6 +299,27 @@ public class AttendanceService {
                         "Your location reading is out of date. Refresh your location and try again.", null, null);
             }
         }
+    }
+
+    static final String SIMULATED_NOTE = "[Simulated GPS: demo]";
+    static final String SIMULATED_OUT_NOTE = "[Simulated GPS check-out: demo]";
+
+    /**
+     * A simulated fix is a teleport by design, so the travel check is skipped for it. It is only
+     * accepted in the public demo, and the record and security log are marked as simulated.
+     */
+    private boolean acceptSimulated(Ctx ctx) {
+        if (!Boolean.TRUE.equals(ctx.req().simulated())) {
+            return false;
+        }
+        if (!props.getDemo().isEnabled()) {
+            throw ApiException.badRequest("Simulated locations are only accepted in the public demo.");
+        }
+        return true;
+    }
+
+    private static String nullToEmpty(String s) {
+        return s == null ? "" : s;
     }
 
     /** Flags a jump between two attempts that would need an impossible travel speed (typical of GPS spoofing). */

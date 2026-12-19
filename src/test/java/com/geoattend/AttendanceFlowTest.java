@@ -73,6 +73,7 @@ class AttendanceFlowTest {
     @Autowired MockMvc mvc;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
+    @Autowired com.geoattend.config.AppProperties props;
 
     Location office;
     User employee;
@@ -109,7 +110,7 @@ class AttendanceFlowTest {
     static CheckInRequest fixAt(double metresNorth, double accuracy, String device) {
         double lat = OFFICE_LAT + metresNorth / 111_195.0;
         long now = System.currentTimeMillis();
-        return new CheckInRequest(lat, OFFICE_LNG, accuracy, now - 2000, now, device, null);
+        return new CheckInRequest(lat, OFFICE_LNG, accuracy, now - 2000, now, device, null, null);
     }
 
     RejectReason rejection(Runnable r) {
@@ -179,7 +180,7 @@ class AttendanceFlowTest {
         assertThat(rejection(() -> attendanceService.checkIn(employee.getId(), fixAt(0, 500, DEVICE), null, null)))
                 .isEqualTo(RejectReason.LOW_ACCURACY);
         long now = System.currentTimeMillis();
-        var stale = new CheckInRequest(OFFICE_LAT, OFFICE_LNG, 10.0, now - 10 * 60_000, now, DEVICE, null);
+        var stale = new CheckInRequest(OFFICE_LAT, OFFICE_LNG, 10.0, now - 10 * 60_000, now, DEVICE, null, null);
         assertThat(rejection(() -> attendanceService.checkIn(employee.getId(), stale, null, null)))
                 .isEqualTo(RejectReason.STALE_POSITION);
     }
@@ -190,6 +191,37 @@ class AttendanceFlowTest {
         userRepository.save(employee);
         assertThat(rejection(() -> attendanceService.checkIn(employee.getId(), fixAt(0, 10, DEVICE), null, null)))
                 .isEqualTo(RejectReason.DEVICE_MISMATCH);
+    }
+
+    static CheckInRequest simulatedAt(double lat, double lng) {
+        long now = System.currentTimeMillis();
+        return new CheckInRequest(lat, lng, 10.0, now, now, DEVICE, null, true);
+    }
+
+    @Test
+    void simulatedFixRefusedOutsideDemo() {
+        assertThatThrownBy(() -> attendanceService.checkIn(employee.getId(), simulatedAt(OFFICE_LAT, OFFICE_LNG), null, null))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("only accepted in the public demo");
+    }
+
+    @Test
+    void demoSimulatedFixSkipsTravelCheckAndIsMarked() {
+        props.getDemo().setEnabled(true);
+        try {
+            // the reported case: a far-away coarse fix, then a simulated fix at the (far) office a few minutes later
+            assertThat(rejection(() -> attendanceService.checkIn(employee.getId(), fixAt(7_000_000, 10, DEVICE), null, null)))
+                    .isEqualTo(RejectReason.OUTSIDE_GEOFENCE);
+            clock.advance(Duration.ofMinutes(13));
+            var in = attendanceService.checkIn(employee.getId(), simulatedAt(OFFICE_LAT, OFFICE_LNG), null, null);
+            assertThat(in.notes()).isEqualTo("[Simulated GPS: demo]");
+            clock.advance(Duration.ofHours(8));
+            var out = attendanceService.checkOut(employee.getId(), simulatedAt(OFFICE_LAT, OFFICE_LNG), null);
+            assertThat(out.notes()).isEqualTo("[Simulated GPS: demo]\n[Simulated GPS check-out: demo]");
+            assertThat(attemptRepository.findAll()).anyMatch(x -> x.getMessage() != null && x.getMessage().contains("simulated GPS"));
+        } finally {
+            props.getDemo().setEnabled(false);
+        }
     }
 
     @Test

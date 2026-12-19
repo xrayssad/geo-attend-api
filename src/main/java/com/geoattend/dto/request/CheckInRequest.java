@@ -13,5 +13,7 @@ public record CheckInRequest(
         Long positionTimestamp,
         Long clientTimestamp,
         @Size(max = 100) String deviceId,
-        @Size(max = 1000) String notes) {
+        @Size(max = 1000) String notes,
+        /** Public demo only: a pretend fix for browsers that cannot locate. Refused outside demo mode. */
+        Boolean simulated) {
 }
