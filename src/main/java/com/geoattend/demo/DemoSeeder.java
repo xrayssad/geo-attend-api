@@ -46,18 +46,23 @@ public class DemoSeeder implements ApplicationRunner {
         }
         Location office = ensureOffice();
         String hash = passwordEncoder.encode(props.getDemo().getPassword());
+        List<User> all = new ArrayList<>();
         List<User> employees = new ArrayList<>();
         User manager = null;
         User main = null;
         int n = 1;
         for (DemoAccounts.Account a : DemoAccounts.ALL) {
             User u = ensureUser(a, hash, n++);
+            all.add(u);
             if (a.role() == Role.EMPLOYEE) employees.add(u);
             if (a.role() == Role.MANAGER) manager = u;
             if (a.key().equals(DemoAccounts.MAIN_EMPLOYEE)) main = u;
         }
 
         LocalDate today = LocalDate.now(clock);
+        // accounts re-created on a fresh database would otherwise "join" today and hide their seeded history
+        LocalDateTime joined = today.minusDays(90).atTime(9, 0);
+        all.forEach(u -> userRepository.backdateCreatedAt(u.getId(), joined));
         for (int i = 0; i < employees.size(); i++) {
             topUpHistory(employees.get(i), i, office, today);
         }
