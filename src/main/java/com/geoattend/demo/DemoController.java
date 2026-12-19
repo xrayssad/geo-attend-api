@@ -79,6 +79,7 @@ public class DemoController {
         office.setAllowedIps(null);
         userRepository.findById(CurrentUser.id())
                 .ifPresent(u -> office.setUpdatedBy(u.getFullName() + " (demo: moved to visitor)"));
+        office.setUpdatedAt(java.time.LocalDateTime.now(clock));
         return LocationResponse.from(office);
     }
 

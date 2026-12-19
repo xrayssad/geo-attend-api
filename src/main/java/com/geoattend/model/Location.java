@@ -3,7 +3,6 @@ package com.geoattend.model;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
@@ -81,7 +80,7 @@ public class Location {
     @Column(name = "updated_by", length = 150)
     private String updatedBy;
 
-    @UpdateTimestamp
+    /** Set from the app clock (office time zone) by whoever changes the office, not the JVM zone. */
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 

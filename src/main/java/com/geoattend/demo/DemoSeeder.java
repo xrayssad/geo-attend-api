@@ -90,6 +90,7 @@ public class DemoSeeder implements ApplicationRunner {
         l.setAllowedIps(null);
         l.setRequireCheckoutInside(false);
         l.setUpdatedBy("Demo reset");
+        l.setUpdatedAt(LocalDateTime.now(clock));
         return locationRepository.save(l);
     }
 

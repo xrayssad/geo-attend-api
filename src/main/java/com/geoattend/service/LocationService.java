@@ -23,6 +23,7 @@ public class LocationService {
     private final LocationRepository locationRepository;
     private final EntityManager em;
     private final UserRepository userRepository;
+    private final java.time.Clock clock;
 
     @Transactional(readOnly = true)
     public List<LocationResponse> all() {
@@ -33,7 +34,7 @@ public class LocationService {
     public LocationResponse create(String actorId, LocationRequest req) {
         Location l = new Location();
         apply(l, req);
-        l.setUpdatedBy(actor(actorId));
+        stamp(l, actorId);
         return LocationResponse.from(locationRepository.save(l));
     }
 
@@ -41,7 +42,7 @@ public class LocationService {
     public LocationResponse update(String actorId, String id, LocationRequest req) {
         Location l = locationRepository.findById(id).orElseThrow(() -> ApiException.notFound("Office"));
         apply(l, req);
-        l.setUpdatedBy(actor(actorId));
+        stamp(l, actorId);
         return LocationResponse.from(l);
     }
 
@@ -56,7 +57,7 @@ public class LocationService {
                 .setParameter("l", l).getSingleResult();
         if (used > 0) {
             l.setActive(false);
-            l.setUpdatedBy(actor(actorId));
+            stamp(l, actorId);
             return false;
         }
         em.createQuery("UPDATE User u SET u.assignedLocation = null WHERE u.assignedLocation = :l")
@@ -65,7 +66,12 @@ public class LocationService {
         return true;
     }
 
-    /** "Grace Mushi (Manager)": stored on the office so admins can see who moved a geofence. */
+    /** Records who changed the office ("Grace Mushi (Manager)") and when, in office time. */
+    private void stamp(Location l, String userId) {
+        l.setUpdatedBy(actor(userId));
+        l.setUpdatedAt(java.time.LocalDateTime.now(clock));
+    }
+
     private String actor(String userId) {
         return userRepository.findById(userId)
                 .map(u -> u.getFullName() + " (" + u.getRole().name().charAt(0) + u.getRole().name().substring(1).toLowerCase() + ")")
