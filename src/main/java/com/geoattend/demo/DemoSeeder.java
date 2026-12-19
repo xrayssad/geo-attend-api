@@ -71,21 +71,25 @@ public class DemoSeeder implements ApplicationRunner {
         return key + "@" + props.getDemo().getEmailDomain();
     }
 
+    /** Creates the demo office, or puts it back in Dar es Salaam after visitors moved it. */
     private Location ensureOffice() {
-        return locationRepository.findAllByOrderByName().stream()
-                .filter(l -> DemoAccounts.OFFICE_NAME.equals(l.getName()))
+        Location l = locationRepository.findAllByOrderByName().stream()
+                .filter(x -> DemoAccounts.OFFICE_NAME.equals(x.getName()))
                 .findFirst()
-                .orElseGet(() -> locationRepository.save(Location.builder()
-                        .name(DemoAccounts.OFFICE_NAME)
-                        .address("Samora Avenue, Dar es Salaam")
-                        .latitude(-6.8160).longitude(39.2894)
-                        .radius(300.0)
-                        .active(true)
-                        .workStart(LocalTime.of(8, 0)).workEnd(LocalTime.of(17, 0))
-                        .graceMinutes(15)
-                        .workDays("MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY")
-                        .requireCheckoutInside(false)
-                        .build()));
+                .orElseGet(Location::new);
+        l.setName(DemoAccounts.OFFICE_NAME);
+        l.setAddress("Samora Avenue, Dar es Salaam");
+        l.setLatitude(-6.8160);
+        l.setLongitude(39.2894);
+        l.setRadius(300.0);
+        l.setActive(true);
+        l.setWorkStart(LocalTime.of(8, 0));
+        l.setWorkEnd(LocalTime.of(17, 0));
+        l.setGraceMinutes(15);
+        l.setWorkDays("MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY");
+        l.setAllowedIps(null);
+        l.setRequireCheckoutInside(false);
+        return locationRepository.save(l);
     }
 
     private User ensureUser(DemoAccounts.Account a, String hash, int n) {
