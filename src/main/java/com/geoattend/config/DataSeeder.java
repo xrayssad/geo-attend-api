@@ -29,7 +29,10 @@ public class DataSeeder implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        if (userRepository.existsByRole(Role.ADMIN)) {
+        // shared demo admins (demo mode) do not count: the owner still needs a private account
+        boolean realAdminExists = userRepository.findAll().stream()
+                .anyMatch(u -> u.getRole() == Role.ADMIN && !props.getDemo().isDemoEmail(u.getEmail()));
+        if (realAdminExists) {
             return;
         }
         AppProperties.Admin a = props.getAdmin();
