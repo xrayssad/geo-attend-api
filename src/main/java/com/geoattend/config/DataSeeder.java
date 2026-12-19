@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +18,7 @@ import java.util.Locale;
 /** Creates the first administrator account when the database has none. */
 @Slf4j
 @Component
+@Order(1) // before DemoSeeder: the demo admin must not count as "an admin already exists"
 @RequiredArgsConstructor
 public class DataSeeder implements ApplicationRunner {
 
