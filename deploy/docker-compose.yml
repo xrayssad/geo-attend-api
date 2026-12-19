@@ -1,0 +1,45 @@
+# GeoAttend production stack: Postgres + Spring Boot API + nginx (serves React, proxies /api).
+#   cp .env.example .env   # fill in secrets
+#   docker compose up -d --build
+name: geoattend
+
+services:
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: geoattend
+      POSTGRES_USER: geoattend_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U geoattend_user -d geoattend"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/geoattend
+      DB_USER: geoattend_user
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+      CORS_ORIGINS: ${PUBLIC_URL:-http://localhost}
+      TRUST_PROXY: "true"          # only nginx below can reach the API
+      APP_TIMEZONE: ${APP_TIMEZONE:-Africa/Dar_es_Salaam}
+
+  web:
+    build: ${WEB_DIR:-../../../geo-attendance-web}
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "${HTTP_PORT:-80}:80"
+
+volumes:
+  pgdata:

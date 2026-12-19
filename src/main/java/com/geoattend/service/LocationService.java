@@ -1,0 +1,79 @@
+package com.geoattend.service;
+
+import com.geoattend.dto.request.LocationRequest;
+import com.geoattend.dto.response.LocationResponse;
+import com.geoattend.exception.ApiException;
+import com.geoattend.model.Location;
+import com.geoattend.repository.LocationRepository;
+import jakarta.persistence.EntityManager;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.DayOfWeek;
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class LocationService {
+
+    private final LocationRepository locationRepository;
+    private final EntityManager em;
+
+    @Transactional(readOnly = true)
+    public List<LocationResponse> all() {
+        return locationRepository.findAllByOrderByName().stream().map(LocationResponse::from).toList();
+    }
+
+    @Transactional
+    public LocationResponse create(LocationRequest req) {
+        Location l = new Location();
+        apply(l, req);
+        return LocationResponse.from(locationRepository.save(l));
+    }
+
+    @Transactional
+    public LocationResponse update(String id, LocationRequest req) {
+        Location l = locationRepository.findById(id).orElseThrow(() -> ApiException.notFound("Office"));
+        apply(l, req);
+        return LocationResponse.from(l);
+    }
+
+    /**
+     * Deletes an office that has never been used. An office with attendance history is
+     * deactivated instead, so the history stays intact. Returns true if it was deleted.
+     */
+    @Transactional
+    public boolean delete(String id) {
+        Location l = locationRepository.findById(id).orElseThrow(() -> ApiException.notFound("Office"));
+        Long used = em.createQuery("SELECT COUNT(a) FROM Attendance a WHERE a.location = :l", Long.class)
+                .setParameter("l", l).getSingleResult();
+        if (used > 0) {
+            l.setActive(false);
+            return false;
+        }
+        em.createQuery("UPDATE User u SET u.assignedLocation = null WHERE u.assignedLocation = :l")
+                .setParameter("l", l).executeUpdate();
+        locationRepository.delete(l);
+        return true;
+    }
+
+    private static void apply(Location l, LocationRequest r) {
+        if (!r.workEnd().isAfter(r.workStart())) {
+            throw ApiException.badRequest("Work end time must be after work start time");
+        }
+        l.setName(r.name().trim());
+        l.setAddress(AuthService.blankToNull(r.address()));
+        l.setLatitude(r.latitude());
+        l.setLongitude(r.longitude());
+        l.setRadius(r.radius());
+        l.setActive(r.active() == null || r.active());
+        l.setWorkStart(r.workStart());
+        l.setWorkEnd(r.workEnd());
+        l.setGraceMinutes(r.graceMinutes() == null ? 0 : r.graceMinutes());
+        l.setWorkDays(r.workDays().stream().sorted().map(DayOfWeek::name).collect(Collectors.joining(",")));
+        l.setAllowedIps(AuthService.blankToNull(r.allowedIps()));
+        l.setRequireCheckoutInside(Boolean.TRUE.equals(r.requireCheckoutInside()));
+    }
+}

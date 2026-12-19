@@ -1,0 +1,47 @@
+# Render Blueprint: free Docker web service for the GeoAttend API (portfolio demo).
+# Database: Neon (free Postgres). Fill the sync:false values in the Render dashboard.
+services:
+  - type: web
+    name: geoattend-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # Neon: jdbc:postgresql://<host>.neon.tech/<db>?sslmode=require
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      # Cloudflare Pages URL, e.g. https://geoattend.pages.dev
+      - key: CORS_ORIGINS
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        value: owner@geoattend.local
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "true"
+      - key: DEMO_MODE
+        value: "true"
+      - key: ENFORCE_DEVICE_BINDING
+        value: "false"
+      # laptops locate by Wi-Fi, often several hundred metres
+      - key: MAX_ACCURACY_METERS
+        value: "1500"
+      # Neon free: few connections, let idle ones close so it can scale to zero
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: DB_MIN_IDLE
+        value: "0"
+      - key: DB_MAX_LIFETIME_MS
+        value: "240000"
+      # 512 MB / 0.1 CPU free instance
+      - key: JAVA_OPTS
+        value: "-Xmx256m -XX:MaxMetaspaceSize=128m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=1"
