@@ -4,7 +4,9 @@ import com.geoattend.dto.request.LocationRequest;
 import com.geoattend.dto.response.LocationResponse;
 import com.geoattend.exception.ApiException;
 import com.geoattend.model.Location;
+import com.geoattend.model.User;
 import com.geoattend.repository.LocationRepository;
+import com.geoattend.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,6 +22,7 @@ public class LocationService {
 
     private final LocationRepository locationRepository;
     private final EntityManager em;
+    private final UserRepository userRepository;
 
     @Transactional(readOnly = true)
     public List<LocationResponse> all() {
@@ -27,16 +30,18 @@ public class LocationService {
     }
 
     @Transactional
-    public LocationResponse create(LocationRequest req) {
+    public LocationResponse create(String actorId, LocationRequest req) {
         Location l = new Location();
         apply(l, req);
+        l.setUpdatedBy(actor(actorId));
         return LocationResponse.from(locationRepository.save(l));
     }
 
     @Transactional
-    public LocationResponse update(String id, LocationRequest req) {
+    public LocationResponse update(String actorId, String id, LocationRequest req) {
         Location l = locationRepository.findById(id).orElseThrow(() -> ApiException.notFound("Office"));
         apply(l, req);
+        l.setUpdatedBy(actor(actorId));
         return LocationResponse.from(l);
     }
 
@@ -45,18 +50,26 @@ public class LocationService {
      * deactivated instead, so the history stays intact. Returns true if it was deleted.
      */
     @Transactional
-    public boolean delete(String id) {
+    public boolean delete(String actorId, String id) {
         Location l = locationRepository.findById(id).orElseThrow(() -> ApiException.notFound("Office"));
         Long used = em.createQuery("SELECT COUNT(a) FROM Attendance a WHERE a.location = :l", Long.class)
                 .setParameter("l", l).getSingleResult();
         if (used > 0) {
             l.setActive(false);
+            l.setUpdatedBy(actor(actorId));
             return false;
         }
         em.createQuery("UPDATE User u SET u.assignedLocation = null WHERE u.assignedLocation = :l")
                 .setParameter("l", l).executeUpdate();
         locationRepository.delete(l);
         return true;
+    }
+
+    /** "Grace Mushi (Manager)": stored on the office so admins can see who moved a geofence. */
+    private String actor(String userId) {
+        return userRepository.findById(userId)
+                .map(u -> u.getFullName() + " (" + u.getRole().name().charAt(0) + u.getRole().name().substring(1).toLowerCase() + ")")
+                .orElse("unknown");
     }
 
     private static void apply(Location l, LocationRequest r) {

@@ -29,6 +29,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.*;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -337,9 +338,45 @@ class AttendanceFlowTest {
         User manager = newUser("boss@test.local", "MGR-1", AccountStatus.ACTIVE, Role.MANAGER);
         mvc.perform(get("/api/admin/dashboard").header("Authorization", tokenFor(manager)))
                 .andExpect(status().isOk());
-        mvc.perform(post("/api/admin/locations").header("Authorization", tokenFor(manager))
+        // managers still cannot manage people
+        mvc.perform(post("/api/admin/users").header("Authorization", tokenFor(manager))
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
+        // and employees cannot touch offices
+        mvc.perform(post("/api/admin/locations").header("Authorization", tokenFor(employee))
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void managerCanPlaceMoveAndRemoveOffices() throws Exception {
+        User manager = newUser("boss@test.local", "MGR-1", AccountStatus.ACTIVE, Role.MANAGER);
+        String token = tokenFor(manager);
+        Map<String, Object> body = new java.util.HashMap<>(Map.of(
+                "name", "Branch Arusha", "latitude", -3.3869, "longitude", 36.6830, "radius", 150,
+                "workStart", "08:00", "workEnd", "17:00", "graceMinutes", 10,
+                "workDays", List.of("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY")));
+
+        String created = mvc.perform(post("/api/admin/locations").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.updatedBy").value("Test MGR-1 (Manager)"))
+                .andReturn().getResponse().getContentAsString();
+        String id = json.readTree(created).get("id").asText();
+
+        body.put("latitude", -3.3700);
+        body.put("radius", 250);
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/admin/locations/" + id)
+                        .header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.latitude").value(-3.37))
+                .andExpect(jsonPath("$.radius").value(250.0));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/locations/" + id)
+                        .header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deleted").value(true));
     }
 
     @Test

@@ -19,11 +19,14 @@ public record LocationResponse(
         int graceMinutes,
         Set<DayOfWeek> workDays,
         String allowedIps,
-        boolean requireCheckoutInside) {
+        boolean requireCheckoutInside,
+        String updatedBy,
+        java.time.LocalDateTime updatedAt) {
 
     public static LocationResponse from(Location l) {
         return new LocationResponse(l.getId(), l.getName(), l.getAddress(), l.getLatitude(), l.getLongitude(),
                 l.getRadius(), l.isActive(), l.getWorkStart(), l.getWorkEnd(), l.getGraceMinutes(),
-                l.workDaySet(), l.getAllowedIps(), l.isRequireCheckoutInside());
+                l.workDaySet(), l.getAllowedIps(), l.isRequireCheckoutInside(),
+                l.getUpdatedBy(), l.getUpdatedAt());
     }
 }

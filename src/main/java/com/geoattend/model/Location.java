@@ -77,6 +77,10 @@ public class Location {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    /** Who last created / changed this office (name and role), for audit. */
+    @Column(name = "updated_by", length = 150)
+    private String updatedBy;
+
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;

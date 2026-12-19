@@ -134,22 +134,23 @@ public class AdminController {
         return locationService.all();
     }
 
+    // offices: admins and managers both place and maintain geofences
     @PostMapping("/locations")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public ResponseEntity<LocationResponse> createLocation(@Valid @RequestBody LocationRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(locationService.create(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(locationService.create(CurrentUser.id(), request));
     }
 
     @PutMapping("/locations/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public LocationResponse updateLocation(@PathVariable String id, @Valid @RequestBody LocationRequest request) {
-        return locationService.update(id, request);
+        return locationService.update(CurrentUser.id(), id, request);
     }
 
     @DeleteMapping("/locations/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public Map<String, Object> deleteLocation(@PathVariable String id) {
-        boolean deleted = locationService.delete(id);
+        boolean deleted = locationService.delete(CurrentUser.id(), id);
         return Map.of("deleted", deleted, "message", deleted
                 ? "Office deleted"
                 : "Office has attendance history, so it was deactivated instead of deleted");

@@ -54,6 +54,7 @@ public class SecurityConfig {
                         // changing people, offices and holidays is for admins only (also enforced per method)
                         .requestMatchers(HttpMethod.GET, "/api/admin/**").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers(HttpMethod.POST, "/api/admin/leaves/*/review").hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers("/api/admin/locations", "/api/admin/locations/**").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )

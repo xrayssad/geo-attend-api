@@ -77,6 +77,8 @@ public class DemoController {
         office.setRadius(Math.max(150, Math.min(3000, Math.ceil(acc * 2 / 50) * 50)));
         office.setActive(true);
         office.setAllowedIps(null);
+        userRepository.findById(CurrentUser.id())
+                .ifPresent(u -> office.setUpdatedBy(u.getFullName() + " (demo: moved to visitor)"));
         return LocationResponse.from(office);
     }
 

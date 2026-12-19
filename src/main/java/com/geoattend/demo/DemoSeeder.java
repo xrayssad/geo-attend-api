@@ -89,6 +89,7 @@ public class DemoSeeder implements ApplicationRunner {
         l.setWorkDays("MONDAY,TUESDAY,WEDNESDAY,THURSDAY,FRIDAY");
         l.setAllowedIps(null);
         l.setRequireCheckoutInside(false);
+        l.setUpdatedBy("Demo reset");
         return locationRepository.save(l);
     }
 
